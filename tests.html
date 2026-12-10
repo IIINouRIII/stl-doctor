@@ -17,6 +17,7 @@
 <ul id="out"></ul>
 <p id="summary">running…</p>
 <script src="app.js"></script>
+<script src="tests/fixtures.js"></script>
 <script>
 (function () {
   const out = document.getElementById('out');
@@ -34,44 +35,7 @@
 
   function close(a, b, eps) { return Math.abs(a - b) <= (eps === undefined ? 1e-6 : eps); }
 
-  // helpers: build STL buffers from triangles [[ [x,y,z], [x,y,z], [x,y,z] ], ...]
-  function binarySTL(tris) {
-    const buf = new ArrayBuffer(84 + tris.length * 50);
-    const dv = new DataView(buf);
-    dv.setUint32(80, tris.length, true);
-    let o = 84;
-    for (const t of tris) {
-      o += 12;
-      for (const v of t) { dv.setFloat32(o, v[0], true); dv.setFloat32(o + 4, v[1], true); dv.setFloat32(o + 8, v[2], true); o += 12; }
-      o += 2;
-    }
-    return buf;
-  }
-
-  function asciiSTL(tris) {
-    let s = 'solid test\n';
-    for (const t of tris) {
-      s += 'facet normal 0 0 0\nouter loop\n';
-      for (const v of t) s += 'vertex ' + v[0] + ' ' + v[1] + ' ' + v[2] + '\n';
-      s += 'endloop\nendfacet\n';
-    }
-    return new TextEncoder().encode(s + 'endsolid test\n').buffer;
-  }
-
-  function cube(x, y, z, s) {
-    const p = [];
-    const v = [
-      [x, y, z], [x + s, y, z], [x + s, y + s, z], [x, y + s, z],
-      [x, y, z + s], [x + s, y, z + s], [x + s, y + s, z + s], [x, y + s, z + s]
-    ];
-    const f = [
-      [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
-      [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
-      [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]
-    ];
-    for (const [a, b, c] of f) p.push([v[a], v[b], v[c]]);
-    return p;
-  }
+  const { cube, binarySTL, asciiSTL } = window.MeshFixtures;
 
   // 1. binary parse
   const cubeTris = cube(0, 0, 0, 2);
@@ -116,7 +80,12 @@
   check('open mesh is not watertight', open.watertight === false);
   check('open mesh has 3 boundary edges', open.boundaryEdges === 3, 'got ' + open.boundaryEdges);
 
-  // 6. bad input
+  // 6. long ASCII header (above the old 2 KB detection window)
+  const longHeader = MeshDoctor.parse(asciiSTL(cubeTris, 4096));
+  check('ASCII with a 4 KB header is detected', longHeader.format === 'ascii', longHeader.format);
+  check('long-header ASCII keeps 12 triangles', longHeader.triangles === 12, 'got ' + longHeader.triangles);
+
+  // 7. bad input
   let threw = false;
   try { MeshDoctor.parse(new ArrayBuffer(10)); } catch (e) { threw = true; }
   check('short file is rejected', threw);

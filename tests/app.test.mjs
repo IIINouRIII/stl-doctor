@@ -1,49 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import '../app.js';
+import './fixtures.js';
 
 const { parse, analyze } = globalThis.MeshDoctor;
-
-function cube(x, y, z, s) {
-  const v = [
-    [x, y, z], [x + s, y, z], [x + s, y + s, z], [x, y + s, z],
-    [x, y, z + s], [x + s, y, z + s], [x + s, y + s, z + s], [x, y + s, z + s]
-  ];
-  const f = [
-    [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
-    [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
-    [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]
-  ];
-  return f.map(([a, b, c]) => [v[a], v[b], v[c]]);
-}
-
-function binarySTL(tris) {
-  const buf = new ArrayBuffer(84 + tris.length * 50);
-  const dv = new DataView(buf);
-  dv.setUint32(80, tris.length, true);
-  let o = 84;
-  for (const t of tris) {
-    o += 12;
-    for (const v of t) {
-      dv.setFloat32(o, v[0], true);
-      dv.setFloat32(o + 4, v[1], true);
-      dv.setFloat32(o + 8, v[2], true);
-      o += 12;
-    }
-    o += 2;
-  }
-  return buf;
-}
-
-function asciiSTL(tris) {
-  let s = 'solid test\n';
-  for (const t of tris) {
-    s += 'facet normal 0 0 0\nouter loop\n';
-    for (const v of t) s += 'vertex ' + v[0] + ' ' + v[1] + ' ' + v[2] + '\n';
-    s += 'endloop\nendfacet\n';
-  }
-  return new TextEncoder().encode(s + 'endsolid test\n').buffer;
-}
+const { cube, binarySTL, asciiSTL } = globalThis.MeshFixtures;
+const here = dirname(fileURLToPath(import.meta.url));
 
 test('binary STL parses', () => {
   const parsed = parse(binarySTL(cube(0, 0, 0, 2)));
@@ -55,6 +20,12 @@ test('ASCII STL parses', () => {
   const parsed = parse(asciiSTL(cube(0, 0, 0, 2)));
   assert.equal(parsed.triangles, 12);
   assert.equal(parsed.format, 'ascii');
+});
+
+test('ASCII STL with a 4 KB header is still detected as ASCII', () => {
+  const parsed = parse(asciiSTL(cube(0, 0, 0, 2), 4096));
+  assert.equal(parsed.format, 'ascii');
+  assert.equal(parsed.triangles, 12);
 });
 
 test('closed 2 mm cube is watertight with volume 8 and area 24', () => {
@@ -86,4 +57,18 @@ test('a missing face is reported as three open edges', () => {
 
 test('a short file is rejected', () => {
   assert.throws(() => parse(new ArrayBuffer(10)));
+});
+
+test('the shipped demo file reports 20 mm, 8000 mm3 and 2400 mm2', () => {
+  const buf = readFileSync(join(here, '..', 'sample-cube-20mm.stl'));
+  const parsed = parse(new Uint8Array(buf).buffer);
+  const m = analyze(parsed.positions);
+  assert.equal(parsed.format, 'binary');
+  assert.equal(parsed.triangles, 12);
+  assert.equal(m.vertices, 8);
+  assert.equal(m.shells, 1);
+  assert.equal(m.watertight, true);
+  assert.deepEqual(m.dims.map((d) => Math.round(d * 1e3) / 1e3), [20, 20, 20]);
+  assert.ok(Math.abs(m.volume - 8000) < 0.01);
+  assert.ok(Math.abs(m.area - 2400) < 0.01);
 });
