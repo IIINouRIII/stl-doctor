@@ -43,13 +43,31 @@ you send a file to a colleague.
 Units are read as millimetres. The report can be copied as text or downloaded as
 JSON.
 
+## How the maths works
+
+- **Volume** — signed tetrahedra from the origin: for every triangle, the
+  determinant `a · (b × c) / 6`. For a closed mesh the signs cancel and the sum
+  is the enclosed volume.
+- **Surface area** — half the length of the cross product of two triangle
+  edges, summed over all triangles.
+- **Watertight** — every triangle edge is counted. An edge used once is a hole;
+  an edge used three or more times is non-manifold. Zero open and zero
+  non-manifold edges means the surface is closed.
+- **Shells** — triangles that share an edge are joined with union-find. The
+  number of remaining groups is the number of separate bodies.
+- **Vertices** — STL stores no indices, so points are welded on a 0.00001 mm
+  grid before edges are counted. Two points closer than that count as one.
+- **Limits** — an open mesh has no true volume; the number shown is the signed
+  sum, useful for comparison only.
+
 ## How it works
 
 - `app.js` — dependency-free binary and ASCII STL parser, vertex welding by
   quantised coordinates, edge map, union-find for shell counting, signed
   tetrahedron volume, area integration.
-- `index.html` — the interface and an animated canvas wireframe. No Three.js, no
-  libraries, no network calls.
+- `index.html` — the markup only.
+- `ui.js` — the interface: report rendering, drag and drop, samples, canvas
+  wireframe, clipboard and JSON export. No libraries, no network calls.
 - `tests.html` — 21 browser assertions on synthetic meshes: binary and ASCII
   parse, cube geometry (volume 8 mm³, area 24 mm²), two separate shells, an open
   mesh with three boundary edges, and a rejected short file.
