@@ -11,8 +11,12 @@
 <meta property="og:title" content="STL Doctor — instant STL mesh report" />
 <meta property="og:description" content="Drop an STL and get triangles, size, volume, shells, watertightness and open edges. Runs in the browser. No upload, no account." />
 <meta property="og:url" content="https://iiinouriii.github.io/stl-doctor/" />
-<meta property="og:image" content="https://iiinouriii.github.io/stl-doctor/screenshot.png" />
+<meta property="og:image" content="https://iiinouriii.github.io/stl-doctor/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:site_name" content="STL Doctor" />
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://iiinouriii.github.io/stl-doctor/og.png" />
 <style>
   :root {
     --bg: #0b1220; --panel: #111a2c; --line: #1f2c45; --text: #e6edf3;
@@ -78,6 +82,7 @@
       <div class="actions" style="margin-top:14px">
         <button id="sample">Try a sample: closed cube</button>
         <button id="sampleOpen">Sample with a hole</button>
+        <button id="sampleTwo">Sample: two bodies</button>
       </div>
       <div class="card" style="margin-top:20px">
         <canvas id="view" aria-label="Rotating wireframe preview of the mesh" role="img"></canvas>
@@ -286,20 +291,23 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
 
-  function sampleBuffer(withHole) {
-    const v = [[0,0,0],[2,0,0],[2,2,0],[0,2,0],[0,0,2],[2,0,2],[2,2,2],[0,2,2]];
-    let f = [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
-    if (withHole) f = f.slice(0, 11);
-    const buf = new ArrayBuffer(84 + f.length * 50);
+  function cubeTris(x, y, z, s) {
+    const v = [[x,y,z],[x+s,y,z],[x+s,y+s,z],[x,y+s,z],[x,y,z+s],[x+s,y,z+s],[x+s,y+s,z+s],[x,y+s,z+s]];
+    const f = [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
+    return f.map(([a, b, c]) => [v[a], v[b], v[c]]);
+  }
+
+  function trisToBinary(tris) {
+    const buf = new ArrayBuffer(84 + tris.length * 50);
     const dv = new DataView(buf);
-    dv.setUint32(80, f.length, true);
+    dv.setUint32(80, tris.length, true);
     let o = 84;
-    for (const t of f) {
+    for (const t of tris) {
       o += 12;
-      for (const i of t) {
-        dv.setFloat32(o, v[i][0], true);
-        dv.setFloat32(o + 4, v[i][1], true);
-        dv.setFloat32(o + 8, v[i][2], true);
+      for (const p of t) {
+        dv.setFloat32(o, p[0], true);
+        dv.setFloat32(o + 4, p[1], true);
+        dv.setFloat32(o + 8, p[2], true);
         o += 12;
       }
       o += 2;
@@ -307,12 +315,15 @@
     return buf;
   }
 
-  document.getElementById('sample').addEventListener('click', () => {
-    handle(new File([sampleBuffer(false)], 'sample-cube-2mm.stl'));
-  });
-  document.getElementById('sampleOpen').addEventListener('click', () => {
-    handle(new File([sampleBuffer(true)], 'sample-cube-hole.stl'));
-  });
+  const SAMPLES = {
+    closed: () => trisToBinary(cubeTris(0, 0, 0, 2)),
+    hole: () => trisToBinary(cubeTris(0, 0, 0, 2).slice(0, 11)),
+    two: () => trisToBinary(cubeTris(0, 0, 0, 2).concat(cubeTris(6, 0, 0, 2)))
+  };
+
+  document.getElementById('sample').addEventListener('click', () => handle(new File([SAMPLES.closed()], 'sample-cube-2mm.stl')));
+  document.getElementById('sampleOpen').addEventListener('click', () => handle(new File([SAMPLES.hole()], 'sample-cube-hole.stl')));
+  document.getElementById('sampleTwo').addEventListener('click', () => handle(new File([SAMPLES.two()], 'sample-two-bodies.stl')));
 
   shareBtn.addEventListener('click', async () => {
     if (!current) return;

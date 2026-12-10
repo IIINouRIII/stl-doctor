@@ -59,6 +59,17 @@ test('a short file is rejected', () => {
   assert.throws(() => parse(new ArrayBuffer(10)));
 });
 
+test('the two-body demo file reports two shells and 2000 mm3', () => {
+  const buf = readFileSync(join(here, '..', 'sample-two-bodies.stl'));
+  const parsed = parse(new Uint8Array(buf).buffer);
+  const m = analyze(parsed.positions);
+  assert.equal(parsed.triangles, 24);
+  assert.equal(m.shells, 2);
+  assert.equal(m.watertight, true);
+  assert.deepEqual(m.dims.map((d) => Math.round(d * 1e3) / 1e3), [25, 10, 10]);
+  assert.ok(Math.abs(m.volume - 2000) < 0.01);
+});
+
 test('the shipped demo file reports 20 mm, 8000 mm3 and 2400 mm2', () => {
   const buf = readFileSync(join(here, '..', 'sample-cube-20mm.stl'));
   const parsed = parse(new Uint8Array(buf).buffer);

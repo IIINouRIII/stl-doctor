@@ -11,11 +11,15 @@ built-in samples work without any file.
 No install. No account. No upload — the file is read in your browser and never
 leaves your computer.
 
-![STL Doctor screenshot](screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshot.png" />
+  <img src="screenshot-light.png" alt="STL Doctor showing a watertight 2 mm cube: 12 triangles, 8 vertices, 1 shell, 8.00 mm3 volume" />
+</picture>
 
 **[Open the app →](https://iiinouriii.github.io/stl-doctor/)** · drag
-[sample-cube-20mm.stl](sample-cube-20mm.stl) in, or click one of the two built-in
-samples.
+[sample-cube-20mm.stl](sample-cube-20mm.stl) or
+[sample-two-bodies.stl](sample-two-bodies.stl) in, or click one of the three
+built-in samples.
 
 ## Why
 
