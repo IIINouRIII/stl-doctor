@@ -1,8 +1,9 @@
 # STL Doctor
 
 **Instant mesh report in your browser.** Drop an STL file and get a full
-diagnosis in one second: triangles, real size in millimetres, volume, surface
-area, separate shells, watertightness, open edges and non-manifold edges.
+diagnosis in a moment: triangles, real size in millimetres, volume, surface
+area, separate shells, watertightness, open edges and non-manifold edges. Two
+built-in samples work without any file.
 
 No install. No account. No upload — the file is read in your browser and never
 leaves your computer.
@@ -17,12 +18,12 @@ you send a file to a colleague.
 
 | Value | Meaning |
 | --- | --- |
-| Triangles, vertices | Size of the mesh |
+| Triangles, vertices | Size of the mesh (vertices after welding at 0.00001 mm) |
 | Separate shells | How many disconnected bodies the file contains |
 | Size X × Y × Z | Bounding box in millimetres |
 | Volume, surface area | Closed-mesh measurements |
 | Watertight | Every edge is shared by exactly two triangles |
-| Open edges | Holes in the surface, counted as edge loops |
+| Open edges | Edge segments used by only one triangle — the holes |
 | Non-manifold edges | Edges used by more than two triangles |
 | Degenerate triangles | Zero-area triangles |
 

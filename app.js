@@ -44,7 +44,7 @@
   function parse(buffer) {
     if (!buffer || buffer.byteLength < 15) throw new Error('File is empty or unreadable.');
     const dv = new DataView(buffer);
-    const head = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(2048, buffer.byteLength)));
+    const head = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(16384, buffer.byteLength)));
     if (/^\s*solid/i.test(head) && /facet\s+normal/i.test(head)) {
       return parseAscii(new TextDecoder().decode(buffer));
     }
@@ -66,16 +66,11 @@
     const verts = [];
     const indices = new Uint32Array(triCount * 3);
 
-    const ax = [0, 0, 0], bx = [0, 0, 0], cx = [0, 0, 0];
-
     for (let t = 0; t < triCount; t++) {
       const o = t * 9;
       const a = [positions[o], positions[o + 1], positions[o + 2]];
       const b = [positions[o + 3], positions[o + 4], positions[o + 5]];
       const c = [positions[o + 6], positions[o + 7], positions[o + 8]];
-      ax[0] = a[0]; ax[1] = a[1]; ax[2] = a[2];
-      bx[0] = b[0]; bx[1] = b[1]; bx[2] = b[2];
-      cx[0] = c[0]; cx[1] = c[1]; cx[2] = c[2];
 
       for (const p of [a, b, c]) {
         if (p[0] < minX) minX = p[0];
