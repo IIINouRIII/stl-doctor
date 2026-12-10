@@ -1,5 +1,8 @@
 # STL Doctor
 
+[![tests](https://github.com/IIINouRIII/stl-doctor/actions/workflows/tests.yml/badge.svg)](https://github.com/IIINouRIII/stl-doctor/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Instant mesh report in your browser.** Drop an STL file and get a full
 diagnosis in a moment: triangles, real size in millimetres, volume, surface
 area, separate shells, watertightness, open edges and non-manifold edges. Two
@@ -7,6 +10,12 @@ built-in samples work without any file.
 
 No install. No account. No upload — the file is read in your browser and never
 leaves your computer.
+
+![STL Doctor screenshot](screenshot.png)
+
+**[Open the app →](https://iiinouriii.github.io/stl-doctor/)** · drag
+[sample-cube-20mm.stl](sample-cube-20mm.stl) in, or click one of the two built-in
+samples.
 
 ## Why
 
@@ -37,9 +46,11 @@ JSON.
   tetrahedron volume, area integration.
 - `index.html` — the interface and an animated canvas wireframe. No Three.js, no
   libraries, no network calls.
-- `tests.html` — 19 assertions on synthetic meshes: binary and ASCII parse, cube
-  geometry (volume 8 mm³, area 24 mm²), two separate shells, an open mesh with
-  three boundary edges, and a rejected short file.
+- `tests.html` — 19 browser assertions on synthetic meshes: binary and ASCII
+  parse, cube geometry (volume 8 mm³, area 24 mm²), two separate shells, an open
+  mesh with three boundary edges, and a rejected short file.
+- `tests/app.test.mjs` — the same geometry maths as a Node test suite (6 tests),
+  run by GitHub Actions on every push: `.github/workflows/tests.yml`.
 
 ## Run it
 
