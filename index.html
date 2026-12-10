@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>STL Doctor — instant mesh report in your browser</title>
+<meta name="description" content="Drop an STL file and get triangle count, size, volume, shells, watertightness and boundary edges. Runs fully in your browser. No upload, no account." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>" />
+<style>
+  :root {
+    --bg: #0b1220; --panel: #111a2c; --line: #1f2c45; --text: #e6edf3;
+    --muted: #93a2b8; --good: #3fd6a8; --bad: #ff7b72; --warn: #e3b341; --accent: #6ea8fe;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f7f9fc; --panel: #fff; --line: #dde5f0; --text: #0b1220; --muted: #4c5a6e; --good: #0f7a63; --bad: #b3261e; --warn: #8a6100; --accent: #1e50c8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; }
+  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; max-width: 70ch; }
+  .grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  #drop {
+    border: 1.5px dashed var(--line); border-radius: 14px; padding: 44px 20px; text-align: center;
+    cursor: pointer; transition: border-color .18s ease, background .18s ease;
+  }
+  #drop.hot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #drop strong { display: block; font-size: 18px; margin-bottom: 6px; }
+  #drop span { color: var(--muted); font-size: 14px; }
+  canvas { width: 100%; height: 320px; display: block; border-radius: 10px; background: transparent; }
+  .row { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .row:last-child { border-bottom: 0; }
+  .row span:first-child { color: var(--muted); }
+  .row b { font-variant-numeric: tabular-nums; }
+  .verdict { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; padding: 12px 0 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .ok { color: var(--good); } .ok .dot { background: var(--good); }
+  .broken { color: var(--bad); } .broken .dot { background: var(--bad); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  button { font: inherit; padding: 9px 14px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  pre { margin: 14px 0 0; padding: 14px; background: color-mix(in srgb, var(--bg) 60%, var(--panel)); border: 1px solid var(--line); border-radius: 10px; overflow: auto; font-size: 13px; }
+  .hidden { display: none; }
+  .warn { color: var(--warn); }
+  @media (prefers-reduced-motion: reduce) { #drop { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>STL Doctor</h1>
+    <span class="pill">runs in your browser</span>
+    <span class="pill">no upload</span>
+    <span class="pill">no account</span>
+  </header>
+  <p class="sub">Drop an STL file and get a full report: triangles, real size in millimetres, volume, separate shells, watertightness and open edges. Your file never leaves this computer.</p>
+
+  <div class="grid">
+    <div>
+      <div id="drop" role="button" tabindex="0" aria-label="Choose an STL file, or drop it here">
+        <strong>Drop an STL here</strong>
+        <span>or click to choose a file · binary or ASCII · units are read as millimetres</span>
+        <input id="file" class="hidden" type="file" accept=".stl,model/stl" />
+      </div>
+      <div class="card" style="margin-top:20px">
+        <canvas id="view" aria-label="Rotating wireframe preview of the mesh" role="img"></canvas>
+        <div class="hint" id="viewHint">No model loaded.</div>
+      </div>
+    </div>
+
+    <aside class="card" id="report" aria-live="polite">
+      <div class="verdict" id="verdict"><span class="dot"></span><span>Waiting for a file</span></div>
+      <div class="hint" style="margin:0 0 12px">Watertight means every edge is shared by exactly two triangles.</div>
+      <div id="rows"></div>
+      <div class="actions">
+        <button id="copy" class="primary" disabled>Copy report</button>
+        <button id="json" disabled>Download JSON</button>
+      </div>
+      <pre id="raw" class="hidden"></pre>
+    </aside>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+(function () {
+  'use strict';
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('file');
+  const canvas = document.getElementById('view');
+  const ctx = canvas.getContext('2d');
+  const rowsEl = document.getElementById('rows');
+  const verdictEl = document.getElementById('verdict');
+  const hintEl = document.getElementById('viewHint');
+  const copyBtn = document.getElementById('copy');
+  const jsonBtn = document.getElementById('json');
+  const rawEl = document.getElementById('raw');
+
+  let current = null;      // {metrics, name}
+  let geometry = null;     // welded triangle vertex array for drawing
+  let angle = 0.6;
+  let raf = 0;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const fmt = (n, d) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  function setVerdict(ok, text) {
+    verdictEl.className = 'verdict ' + (ok ? 'ok' : 'broken');
+    verdictEl.lastElementChild.textContent = text;
+  }
+
+  function row(label, value, cls) {
+    const div = document.createElement('div');
+    div.className = 'row';
+    const a = document.createElement('span'); a.textContent = label;
+    const b = document.createElement('b'); b.textContent = value;
+    if (cls) b.className = cls;
+    div.append(a, b);
+    rowsEl.appendChild(div);
+  }
+
+  function report(m, name) {
+    rowsEl.innerHTML = '';
+    row('File', name);
+    row('Triangles', m.triangles.toLocaleString());
+    row('Vertices', m.vertices.toLocaleString());
+    row('Separate shells', m.shells.toLocaleString(), m.shells > 1 ? 'warn' : '');
+    row('Size X × Y × Z', fmt(m.dims[0], 3) + ' × ' + fmt(m.dims[1], 3) + ' × ' + fmt(m.dims[2], 3) + ' mm');
+    row('Volume', fmt(m.volume, 2) + ' mm³');
+    row('Surface area', fmt(m.area, 2) + ' mm²');
+    row('Open edges', m.boundaryEdges.toLocaleString(), m.boundaryEdges ? 'warn' : '');
+    row('Non-manifold edges', m.nonManifoldEdges.toLocaleString(), m.nonManifoldEdges ? 'warn' : '');
+    row('Degenerate triangles', m.degenerateTriangles.toLocaleString(), m.degenerateTriangles ? 'warn' : '');
+
+    if (m.watertight && m.shells === 1) setVerdict(true, 'Watertight · one solid body');
+    else if (m.watertight && m.shells > 1) setVerdict(true, 'Watertight · ' + m.shells + ' separate bodies');
+    else setVerdict(false, 'Not watertight · repair needed');
+
+    copyBtn.disabled = false;
+    jsonBtn.disabled = false;
+  }
+
+  function buildGeometry(positions) {
+    const max = 60000;
+    const step = Math.max(1, Math.floor(positions.length / (max * 9)));
+    const out = [];
+    for (let t = 0; t < positions.length; t += 9 * step) {
+      out.push(positions[t], positions[t + 1], positions[t + 2],
+               positions[t + 3], positions[t + 4], positions[t + 5],
+               positions[t + 6], positions[t + 7], positions[t + 8]);
+    }
+    return new Float32Array(out);
+  }
+
+  function draw() {
+    const w = canvas.clientWidth || 600, h = canvas.clientHeight || 320;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!geometry) return;
+
+    const m = current.metrics;
+    const c = [(m.min[0] + m.max[0]) / 2, (m.min[1] + m.max[1]) / 2, (m.min[2] + m.max[2]) / 2];
+    const scale = 0.72 * Math.min(w, h) / Math.max(m.dims[0] || 1, m.dims[1] || 1, m.dims[2] || 1);
+    const cosA = Math.cos(angle), sinA = Math.sin(angle);
+    const tilt = 0.5, cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+
+    const style = getComputedStyle(document.body);
+    ctx.strokeStyle = style.getPropertyValue('--accent').trim() || '#6ea8fe';
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+
+    for (let i = 0; i < geometry.length; i += 9) {
+      for (let k = 0; k < 3; k++) {
+        const x = (geometry[i + k * 3] - c[0]) * scale;
+        const y = (geometry[i + k * 3 + 1] - c[1]) * scale;
+        const z = (geometry[i + k * 3 + 2] - c[2]) * scale;
+        const rx = x * cosA + z * sinA;
+        const rz = -x * sinA + z * cosA;
+        const ry = y * cosT - rz * sinT;
+        const px = w / 2 + rx, py = h / 2 + ry;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function loop() {
+    if (!reduce) { angle += 0.006; draw(); raf = requestAnimationFrame(loop); }
+  }
+
+  function handle(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const parsed = MeshDoctor.parse(reader.result);
+        const metrics = MeshDoctor.analyze(parsed.positions);
+        current = { metrics, name: file.name, format: parsed.format };
+        geometry = buildGeometry(parsed.positions);
+        report(metrics, file.name);
+        hintEl.textContent = file.name + ' · ' + parsed.format.toUpperCase() + ' STL · ' + fmt(file.size / 1024, 1) + ' KB · wireframe preview rotates slowly';
+        rawEl.classList.add('hidden');
+        cancelAnimationFrame(raf);
+        if (!reduce) loop(); else { angle = 0.6; draw(); }
+      } catch (err) {
+        setVerdict(false, String(err.message || err));
+        rowsEl.innerHTML = '';
+        geometry = null;
+        draw();
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function textReport() {
+    if (!current) return '';
+    const m = current.metrics;
+    return [
+      'STL Doctor report',
+      'File: ' + current.name,
+      'Format: ' + current.format.toUpperCase(),
+      'Triangles: ' + m.triangles,
+      'Vertices: ' + m.vertices,
+      'Shells: ' + m.shells,
+      'Size: ' + m.dims.map((d) => d.toFixed(3)).join(' x ') + ' mm',
+      'Volume: ' + m.volume.toFixed(2) + ' mm3',
+      'Surface area: ' + m.area.toFixed(2) + ' mm2',
+      'Watertight: ' + (m.watertight ? 'yes' : 'no'),
+      'Open edges: ' + m.boundaryEdges,
+      'Non-manifold edges: ' + m.nonManifoldEdges,
+      'Degenerate triangles: ' + m.degenerateTriangles
+    ].join('\n');
+  }
+
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handle(fileInput.files[0]); });
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('hot'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('hot'); }));
+  drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) handle(f); });
+
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(textReport()); copyBtn.textContent = 'Copied'; setTimeout(() => (copyBtn.textContent = 'Copy report'), 1400); }
+    catch { rawEl.textContent = textReport(); rawEl.classList.remove('hidden'); }
+  });
+  jsonBtn.addEventListener('click', () => {
+    if (!current) return;
+    const blob = new Blob([JSON.stringify({ file: current.name, format: current.format, ...current.metrics }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = current.name.replace(/\.stl$/i, '') + '.report.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>STL Doctor — tests</title>
+<style>
+  body { font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 32px; background: #0b1220; color: #e6edf3; }
+  h1 { font: 600 20px/1.3 Inter, system-ui, sans-serif; }
+  .pass { color: #7ee0c2; }
+  .fail { color: #ff8f8f; }
+  li { margin: 4px 0; }
+  #summary { font-weight: 700; margin-top: 18px; }
+</style>
+</head>
+<body>
+<h1>STL Doctor — test suite</h1>
+<ul id="out"></ul>
+<p id="summary">running…</p>
+<script src="app.js"></script>
+<script>
+(function () {
+  const out = document.getElementById('out');
+  const summary = document.getElementById('summary');
+  let pass = 0, fail = 0;
+
+  function check(name, condition, detail) {
+    const li = document.createElement('li');
+    const ok = !!condition;
+    li.className = ok ? 'pass' : 'fail';
+    li.textContent = (ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '');
+    out.appendChild(li);
+    ok ? pass++ : fail++;
+  }
+
+  function close(a, b, eps) { return Math.abs(a - b) <= (eps === undefined ? 1e-6 : eps); }
+
+  // helpers: build STL buffers from triangles [[ [x,y,z], [x,y,z], [x,y,z] ], ...]
+  function binarySTL(tris) {
+    const buf = new ArrayBuffer(84 + tris.length * 50);
+    const dv = new DataView(buf);
+    dv.setUint32(80, tris.length, true);
+    let o = 84;
+    for (const t of tris) {
+      o += 12;
+      for (const v of t) { dv.setFloat32(o, v[0], true); dv.setFloat32(o + 4, v[1], true); dv.setFloat32(o + 8, v[2], true); o += 12; }
+      o += 2;
+    }
+    return buf;
+  }
+
+  function asciiSTL(tris) {
+    let s = 'solid test\n';
+    for (const t of tris) {
+      s += 'facet normal 0 0 0\nouter loop\n';
+      for (const v of t) s += 'vertex ' + v[0] + ' ' + v[1] + ' ' + v[2] + '\n';
+      s += 'endloop\nendfacet\n';
+    }
+    return new TextEncoder().encode(s + 'endsolid test\n').buffer;
+  }
+
+  function cube(x, y, z, s) {
+    const p = [];
+    const v = [
+      [x, y, z], [x + s, y, z], [x + s, y + s, z], [x, y + s, z],
+      [x, y, z + s], [x + s, y, z + s], [x + s, y + s, z + s], [x, y + s, z + s]
+    ];
+    const f = [
+      [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
+      [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
+      [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]
+    ];
+    for (const [a, b, c] of f) p.push([v[a], v[b], v[c]]);
+    return p;
+  }
+
+  // 1. binary parse
+  const cubeTris = cube(0, 0, 0, 2);
+  const bin = binarySTL(cubeTris);
+  const parsedBin = MeshDoctor.parse(bin);
+  check('binary STL triangle count', parsedBin.triangles === 12, 'got ' + parsedBin.triangles);
+  check('binary STL format detected', parsedBin.format === 'binary', parsedBin.format);
+
+  // 2. ascii parse
+  const asc = asciiSTL(cubeTris);
+  const parsedAsc = MeshDoctor.parse(asc);
+  check('ascii STL triangle count', parsedAsc.triangles === 12, 'got ' + parsedAsc.triangles);
+  check('ascii STL format detected', parsedAsc.format === 'ascii', parsedAsc.format);
+
+  // 3. cube analysis
+  const a = MeshDoctor.analyze(parsedBin.positions);
+  check('cube is watertight', a.watertight === true);
+  check('cube has one shell', a.shells === 1, 'got ' + a.shells);
+  check('cube has 8 unique vertices', a.vertices === 8, 'got ' + a.vertices);
+  check('cube volume = 8 mm3', close(a.volume, 8, 1e-4), 'got ' + a.volume.toFixed(4));
+  check('cube area = 24 mm2', close(a.area, 24, 1e-4), 'got ' + a.area.toFixed(4));
+  check('cube bbox = 2 mm', close(a.dims[0], 2, 1e-6) && close(a.dims[1], 2, 1e-6) && close(a.dims[2], 2, 1e-6), a.dims.join(' x '));
+  check('cube has no boundary edges', a.boundaryEdges === 0, 'got ' + a.boundaryEdges);
+  check('cube has no non-manifold edges', a.nonManifoldEdges === 0, 'got ' + a.nonManifoldEdges);
+
+  // 4. two shells
+  function twoCubes() {
+    const tris = cube(0, 0, 0, 2).concat(cube(10, 0, 0, 2));
+    return binarySTL(tris);
+  }
+  const twoParsed = MeshDoctor.parse(twoCubes());
+  const twoAnalysis = MeshDoctor.analyze(twoParsed.positions);
+  check('two separate cubes give two shells', twoAnalysis.shells === 2, 'got ' + twoAnalysis.shells);
+  check('two cubes are still watertight', twoAnalysis.watertight === true);
+  check('two cubes volume = 16 mm3', close(twoAnalysis.volume, 16, 1e-4), 'got ' + twoAnalysis.volume.toFixed(4));
+  check('bounding box spans the gap', close(twoAnalysis.dims[0], 12, 1e-6), 'got ' + twoAnalysis.dims[0]);
+
+  // 5. open mesh (remove one face)
+  const openTris = cube(0, 0, 0, 2).slice(0, 11);
+  const openParsed = MeshDoctor.parse(binarySTL(openTris));
+  const open = MeshDoctor.analyze(openParsed.positions);
+  check('open mesh is not watertight', open.watertight === false);
+  check('open mesh has 3 boundary edges', open.boundaryEdges === 3, 'got ' + open.boundaryEdges);
+
+  // 6. bad input
+  let threw = false;
+  try { MeshDoctor.parse(new ArrayBuffer(10)); } catch (e) { threw = true; }
+  check('short file is rejected', threw);
+
+  summary.textContent = pass + ' passed, ' + fail + ' failed';
+  summary.className = fail === 0 ? 'pass' : 'fail';
+  document.title = (fail === 0 ? 'ALL PASS' : fail + ' FAIL') + ' — STL Doctor tests';
+})();
+</script>
+</body>
+</html>
