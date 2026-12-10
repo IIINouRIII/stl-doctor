@@ -5,7 +5,7 @@
 
 **Instant mesh report in your browser.** Drop an STL file and get a full
 diagnosis in a moment: triangles, real size in millimetres, volume, surface
-area, separate shells, watertightness, open edges and non-manifold edges. Two
+area, separate shells, watertightness, open edges and non-manifold edges. Three
 built-in samples work without any file — a closed cube, an open cube and two separate bodies.
 
 No install. No account. No upload — the file is read in your browser and never
@@ -13,7 +13,7 @@ leaves your computer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshot.png" />
-  <img src="screenshot-light.png" alt="STL Doctor showing a watertight 2 mm cube: 12 triangles, 8 vertices, 1 shell, 8.00 mm3 volume" />
+  <img src="screenshot-light.png" alt="STL Doctor report panel: triangles, vertices, separate shells, size in millimetres, volume, surface area, open edges and non-manifold edges for the loaded mesh" />
 </picture>
 
 **[Open the app →](https://iiinouriii.github.io/stl-doctor/)** · drag
@@ -51,14 +51,14 @@ JSON.
 - **Surface area** — half the length of the cross product of two triangle
   edges, summed over all triangles.
 - **Watertight** — every triangle edge is counted. An edge used once is a hole;
-  an edge used three or more times is non-manifold. Zero open and zero
-  non-manifold edges means the surface is closed.
+  an edge used three or more times is non-manifold. Zero open edges, zero
+  non-manifold edges and zero degenerate triangles means the surface is closed.
 - **Shells** — triangles that share an edge are joined with union-find. The
   number of remaining groups is the number of separate bodies.
 - **Vertices** — STL stores no indices, so points are welded on a 0.00001 mm
   grid before edges are counted. Two points closer than that count as one.
-- **Limits** — an open mesh has no true volume; the number shown is the signed
-  sum, useful for comparison only.
+- **Limits** — an open mesh has no true volume; the number shown is the absolute
+  value of the signed sum, useful for comparison only.
 
 ## How it works
 
@@ -73,6 +73,8 @@ JSON.
   mesh with three boundary edges, and a rejected short file.
 - `tests/app.test.mjs` — the same geometry maths as a Node test suite (9 tests),
   run by GitHub Actions on every push: `.github/workflows/tests.yml`.
+- `smoke.html` — UI smoke test: loads the real page in an iframe and checks the
+  three samples and the bad-file reset (6 checks).
 
 ## Run it
 

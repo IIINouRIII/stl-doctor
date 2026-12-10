@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>STL Doctor — UI smoke test</title>
+<style>
+  body { font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 28px; background: #0b1220; color: #e6edf3; }
+  h1 { font: 600 20px/1.3 Inter, system-ui, sans-serif; }
+  .pass { color: #7ee0c2; } .fail { color: #ff8f8f; }
+  ul { list-style: none; padding: 0; } li { margin: 4px 0; }
+  #summary { font-weight: 700; margin-top: 16px; }
+  iframe { width: 100%; height: 520px; border: 1px solid #1f2c45; border-radius: 10px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<h1>STL Doctor — UI smoke test</h1>
+<ul id="out"></ul>
+<p id="summary" class="fail">running…</p>
+<iframe id="app" src="index.html" title="STL Doctor app under test"></iframe>
+<script>
+(function () {
+  'use strict';
+  const out = document.getElementById('out');
+  const summary = document.getElementById('summary');
+  const frame = document.getElementById('app');
+  let pass = 0, fail = 0;
+
+  function check(name, ok, detail) {
+    const li = document.createElement('li');
+    li.className = ok ? 'pass' : 'fail';
+    li.textContent = (ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '');
+    out.appendChild(li);
+    ok ? pass++ : fail++;
+  }
+
+  function waitFor(test, timeout) {
+    const limit = timeout || 4000;
+    return new Promise(function (resolve, reject) {
+      const started = Date.now();
+      (function poll() {
+        let value;
+        try { value = test(); } catch (e) { value = false; }
+        if (value) return resolve(value);
+        if (Date.now() - started > limit) return reject(new Error('timeout'));
+        setTimeout(poll, 60);
+      })();
+    });
+  }
+
+  frame.addEventListener('load', async function () {
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    const q = (id) => doc.getElementById(id);
+    const verdict = () => q('verdict').textContent.trim();
+
+    async function clickSample(id, expected) {
+      q(id).click();
+      try {
+        await waitFor(() => verdict().indexOf(expected) !== -1);
+        check('sample ' + id + ' shows "' + expected + '"', true);
+      } catch {
+        check('sample ' + id + ' shows "' + expected + '"', false, verdict());
+      }
+    }
+
+    await clickSample('sampleTwo', '2 separate bodies');
+    await clickSample('sampleOpen', 'Not watertight');
+    await clickSample('sample', 'one solid body');
+
+    try {
+      const dt = new win.DataTransfer();
+      dt.items.add(new win.File([new win.ArrayBuffer(10)], 'bad.bin'));
+      const input = q('file');
+      input.files = dt.files;
+      input.dispatchEvent(new win.Event('change'));
+      await waitFor(() => q('copy').disabled && q('share').disabled && q('json').disabled);
+      check('bad file disables copy, share and JSON', true);
+      check('bad file clears the report rows', doc.querySelectorAll('.row').length === 0, doc.querySelectorAll('.row').length + ' rows');
+      check('bad file resets the preview hint', q('viewHint').textContent.trim() === 'No model loaded.', q('viewHint').textContent.trim());
+    } catch (err) {
+      check('bad file path resets the UI', false, String(err.message || err));
+    }
+
+    summary.textContent = pass + ' passed, ' + fail + ' failed';
+    summary.className = fail === 0 ? 'pass' : 'fail';
+    document.title = (fail === 0 ? 'ALL PASS' : fail + ' FAIL') + ' — STL Doctor UI smoke test';
+  });
+})();
+</script>
+</body>
+</html>

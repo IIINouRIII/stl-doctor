@@ -215,7 +215,7 @@
 
   document.getElementById('sample').addEventListener('click', () => handle(new File([SAMPLES.closed()], 'sample-cube-2mm.stl')));
   document.getElementById('sampleOpen').addEventListener('click', () => handle(new File([SAMPLES.hole()], 'sample-cube-hole.stl')));
-  document.getElementById('sampleTwo').addEventListener('click', () => handle(new File([SAMPLES.two()], 'sample-two-bodies.stl')));
+  document.getElementById('sampleTwo').addEventListener('click', () => handle(new File([SAMPLES.two()], 'sample-two-bodies-2mm.stl')));
 
   shareBtn.addEventListener('click', async () => {
     if (!current) return;
