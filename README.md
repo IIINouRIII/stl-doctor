@@ -6,7 +6,7 @@
 **Instant mesh report in your browser.** Drop an STL file and get a full
 diagnosis in a moment: triangles, real size in millimetres, volume, surface
 area, separate shells, watertightness, open edges and non-manifold edges. Two
-built-in samples work without any file.
+built-in samples work without any file — a closed cube, an open cube and two separate bodies.
 
 No install. No account. No upload — the file is read in your browser and never
 leaves your computer.
@@ -50,10 +50,10 @@ JSON.
   tetrahedron volume, area integration.
 - `index.html` — the interface and an animated canvas wireframe. No Three.js, no
   libraries, no network calls.
-- `tests.html` — 19 browser assertions on synthetic meshes: binary and ASCII
+- `tests.html` — 21 browser assertions on synthetic meshes: binary and ASCII
   parse, cube geometry (volume 8 mm³, area 24 mm²), two separate shells, an open
   mesh with three boundary edges, and a rejected short file.
-- `tests/app.test.mjs` — the same geometry maths as a Node test suite (6 tests),
+- `tests/app.test.mjs` — the same geometry maths as a Node test suite (9 tests),
   run by GitHub Actions on every push: `.github/workflows/tests.yml`.
 
 ## Run it
