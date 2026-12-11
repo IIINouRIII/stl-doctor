@@ -18,7 +18,7 @@
   let raf = 0;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const fmt = (n, d) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmt = (n, d) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 
   function setVerdict(ok, text) {
     verdictEl.className = 'verdict ' + (ok ? 'ok' : 'broken');
@@ -38,15 +38,15 @@
   function report(m, name) {
     rowsEl.innerHTML = '';
     row('File', name);
-    row('Triangles', m.triangles.toLocaleString());
-    row('Vertices', m.vertices.toLocaleString());
-    row('Separate shells', m.shells.toLocaleString(), m.shells > 1 ? 'warn' : '');
+    row('Triangles', m.triangles.toLocaleString('en-US'));
+    row('Vertices', m.vertices.toLocaleString('en-US'));
+    row('Separate shells', m.shells.toLocaleString('en-US'), m.shells > 1 ? 'warn' : '');
     row('Size X × Y × Z', fmt(m.dims[0], 3) + ' × ' + fmt(m.dims[1], 3) + ' × ' + fmt(m.dims[2], 3) + ' mm');
     row('Volume', fmt(m.volume, 2) + ' mm³');
     row('Surface area', fmt(m.area, 2) + ' mm²');
-    row('Open edges', m.boundaryEdges.toLocaleString(), m.boundaryEdges ? 'warn' : '');
-    row('Non-manifold edges', m.nonManifoldEdges.toLocaleString(), m.nonManifoldEdges ? 'warn' : '');
-    row('Degenerate triangles', m.degenerateTriangles.toLocaleString(), m.degenerateTriangles ? 'warn' : '');
+    row('Open edges', m.boundaryEdges.toLocaleString('en-US'), m.boundaryEdges ? 'warn' : '');
+    row('Non-manifold edges', m.nonManifoldEdges.toLocaleString('en-US'), m.nonManifoldEdges ? 'warn' : '');
+    row('Degenerate triangles', m.degenerateTriangles.toLocaleString('en-US'), m.degenerateTriangles ? 'warn' : '');
 
     if (m.watertight && m.shells === 1) setVerdict(true, 'Watertight · one solid body');
     else if (m.watertight && m.shells > 1) setVerdict(true, 'Watertight · ' + m.shells + ' separate bodies');
